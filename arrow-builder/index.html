@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Custom Arrow Builder · three.js demo</title>
+<link rel="icon" href="data:,">
+<style>:root{--ink:#eef0f2;--muted:#8e96a3;--line:#2a2f37;--accent:#e0661f;--bg:#0e1013;--panel:#15181d;--field:#1c2027}*{box-sizing:border-box}html,body{margin:0;height:100%;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--ink);background:var(--bg)}#app{display:grid;grid-template-columns:1fr 380px;height:100%}#view{position:relative;min-height:0;background:radial-gradient(ellipse at 50% 38%,#2b2f36,#14161a 58%,#0a0b0d)}#view canvas{display:block;width:100%;height:100%;touch-action:none}.chips{position:absolute;left:16px;top:14px;display:flex;gap:6px}.chips button{border:0;color:var(--ink);background:#ffffff14;backdrop-filter:blur(8px);padding:7px 12px;border-radius:999px;font-size:13px;cursor:pointer;box-shadow:0 1px 4px #0001}.chips button.on{background:var(--accent);color:#fff}#specs{position:absolute;left:16px;bottom:14px;right:16px;display:flex;gap:8px;flex-wrap:wrap;pointer-events:none}#specs div{background:#15181dd9;border:1px solid #ffffff12;backdrop-filter:blur(8px);border-radius:10px;padding:8px 12px;font-size:12px;color:var(--muted);box-shadow:0 2px 10px #0001}#specs b{display:block;font-size:16px;color:var(--ink)}#sample{position:absolute;right:16px;top:14px;font-size:11px;color:var(--muted);background:#ffffff10;padding:5px 9px;border-radius:8px}aside{background:var(--panel);border-left:1px solid var(--line);overflow:auto;padding:20px 22px 26px}h1{font-size:19px;margin:0 0 4px}.sub{font-size:13px;color:var(--muted);margin:0 0 6px;line-height:1.4}.step{border-top:1px solid var(--line);padding-top:14px;margin-top:14px}.step h2{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:0 0 10px;display:flex;justify-content:space-between}.step h2 span{text-transform:none;letter-spacing:0;color:var(--ink);font-weight:600}select{width:100%;padding:9px 10px;font-size:14px;border:1.5px solid var(--line);border-radius:9px;background:var(--field);color:var(--ink);margin-bottom:8px}.seg{display:flex;border:1.5px solid var(--line);border-radius:9px;overflow:hidden;margin-bottom:8px}.seg button{flex:1;padding:8px 2px;border:0;background:var(--field);color:var(--ink);font-size:13px;cursor:pointer}.seg button+button{border-left:1px solid var(--line)}.seg button.on{background:var(--accent);color:#fff}.row{display:flex;align-items:center;gap:10px;font-size:13px;margin-bottom:8px}.row label{width:88px;color:var(--muted);flex:none}input[type=range]{flex:1;accent-color:var(--accent)}.sw{display:flex;flex-wrap:wrap;gap:6px;flex:1}.sw button{width:24px;height:24px;border-radius:50%;border:2px solid #0000;outline:1px solid #ffffff22;cursor:pointer;padding:0}.sw button.on{border-color:#15181d;outline:2.5px solid var(--accent)}#total{margin-top:18px;background:var(--field);border-radius:12px;padding:14px;font-size:13px}#total .line{display:flex;justify-content:space-between;color:var(--muted);margin:3px 0}#total .big{font-size:22px;font-weight:700;color:var(--ink);margin-top:8px}#add{width:100%;margin-top:14px;padding:14px;font-size:16px;font-weight:600;color:#fff;background:var(--accent);border:0;border-radius:12px;cursor:pointer}#modal{position:fixed;inset:0;background:#0006;display:none;align-items:center;justify-content:center;padding:20px;z-index:5}#modal .card{background:#fff;color:#1c2128;border-radius:14px;max-width:580px;width:100%;max-height:90vh;overflow:auto;padding:20px}#modal h2{font-size:17px;margin:0 0 6px}#modal pre{font-size:12px;background:#f5f6f9;padding:12px;border-radius:10px;overflow:auto}#modal .close{float:right;border:0;background:none;font-size:22px;cursor:pointer}.brand{font-size:11px;letter-spacing:.28em;color:var(--accent);font-weight:700;margin-bottom:6px}.studio{display:flex;gap:8px;margin-top:10px}.studio button{flex:1;padding:10px 6px;font-size:13px;border:1.5px solid var(--line);background:var(--field);color:var(--ink);border-radius:10px;cursor:pointer}.studio button.on{border-color:var(--accent)}@media (max-width: 860px){#app{grid-template-columns:1fr;grid-template-rows:50vh auto;height:auto}aside{border-left:0;border-top:1px solid var(--line)}#specs div{padding:6px 9px}#specs b{font-size:14px}}</style>
+</head>
+<body>
+<div id="app">
+  <div id="view">
+    <div class="chips" id="views">
+      <button data-v="full" class="on">Full arrow</button><button data-v="point">Point</button><button data-v="fletch">Fletching</button>
+    </div>
+    <div id="sample">Sample catalog · demo prices</div>
+    <div id="specs"></div>
+  </div>
+  <aside>
+    <div class="brand">HABEX OUTFITTERS · ARROW LAB</div>
+    <h1>Build Your Arrows</h1>
+    <p class="sub">three.js configurator demo. Every part is modelled in code and updates live: drag to rotate, scroll or pinch to zoom.</p>
+
+    <div class="step"><h2>1 · Shaft <span id="lbl-shaft"></span></h2>
+      <select id="brand"></select>
+      <select id="model"></select>
+      <div class="row"><label>Spine</label><div class="seg" id="spine" style="flex:1;margin:0"></div></div>
+      <div class="row"><label>Length</label><input type="range" id="length" min="26" max="32" step="0.25"><b id="lenv" style="width:52px;text-align:right"></b></div>
+      <div class="row"><label>Finish</label><div class="sw" id="shaftColor"></div></div>
+    </div>
+
+    <div class="step"><h2>2 · Point &amp; insert <span id="lbl-point"></span></h2>
+      <div class="seg" id="pointType"></div>
+      <div class="seg" id="pointWeight"></div>
+      <div class="seg" id="insert"></div>
+    </div>
+
+    <div class="step"><h2>3 · Fletching <span id="lbl-fletch"></span></h2>
+      <div class="seg" id="fletchStyle"></div>
+      <div class="seg" id="fletchCount"></div>
+      <div class="row"><label>Cock vane</label><div class="sw" id="cockColor"></div></div>
+      <div class="row"><label>Hen vanes</label><div class="sw" id="henColor"></div></div>
+      <div class="row"><label>Helical</label><input type="range" id="helical" min="0" max="4" step="0.5"><b id="helv" style="width:52px;text-align:right"></b></div>
+    </div>
+
+    <div class="step"><h2>4 · Wrap &amp; nock <span id="lbl-nock"></span></h2>
+      <div class="seg" id="wrap"></div>
+      <div class="row"><label>Wrap color</label><div class="sw" id="wrapColor"></div></div>
+      <div class="seg" id="nockType"></div>
+      <div class="row"><label>Nock color</label><div class="sw" id="nockColor"></div></div>
+    </div>
+
+    <div class="step"><h2>5 · Quantity</h2>
+      <div class="seg" id="qty"></div>
+    </div>
+
+    <div class="step"><h2>Studio</h2>
+      <div class="studio"><button id="fly">➶ Replay fly-in</button><button id="spinBtn" class="on">⟳ Spin</button><button id="shot">⬇ 4K photo</button></div>
+    </div>
+
+    <div id="total"></div>
+    <button id="add">Add to cart</button>
+    <p class="sub" style="margin-top:12px">Demo by Habex Studios · fictional brands and sample prices.</p>
+  </aside>
+</div>
+<div id="modal"><div class="card">
+  <button class="close" aria-label="Close">×</button>
+  <h2>Cart payload</h2>
+  <p class="sub">On a live Shopify store this is sent to <code>/cart/add.js</code> (AJAX Cart API). Every choice shows on the order as a line item property.</p>
+  <pre id="payload"></pre>
+</div></div>
+<script type="module" src="./app.min.js?v=f765b4ee70"></script>
+</body>
+</html>

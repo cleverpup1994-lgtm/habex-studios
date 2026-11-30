@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Name Sign Configurator · three.js demo</title>
+<link rel="icon" href="data:,">
+<style>:root{--ink:#1d2330;--muted:#6b7385;--line:#e3e6ec;--accent:#2f6df6}*{box-sizing:border-box}html,body{margin:0;height:100%;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--ink);background:#eef0f4}#app{display:grid;grid-template-columns:1fr 360px;height:100%}#view{position:relative;min-height:0}#view canvas{display:block;width:100%;height:100%;touch-action:none}#badge{position:absolute;left:16px;top:14px;font-size:12px;color:var(--muted);background:#fffc;padding:6px 10px;border-radius:8px}#tier{position:absolute;left:16px;bottom:14px;font-size:13px;background:#fff;padding:8px 12px;border-radius:10px;box-shadow:0 2px 10px #0001}aside{background:#fff;border-left:1px solid var(--line);overflow:auto;padding:22px 22px 28px}h1{font-size:19px;margin:0 0 4px}.sub{font-size:13px;color:var(--muted);margin:0 0 18px;line-height:1.4}label.t{display:block;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:18px 0 8px}input[type=text]{width:100%;font-size:20px;letter-spacing:.12em;text-transform:uppercase;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;outline:none}input[type=text]:focus{border-color:var(--accent)}.hint{font-size:12px;color:var(--muted);margin-top:6px}.zone{display:flex;justify-content:space-between;align-items:baseline}.zone span{font-size:13px;color:var(--ink);font-weight:500;text-transform:none;letter-spacing:0}.sw{display:grid;grid-template-columns:repeat(8,1fr);gap:6px}.sw button{aspect-ratio:1;border-radius:50%;border:2px solid #0000;outline:1px solid #0002;cursor:pointer;padding:0}.sw button.on{border-color:#fff;outline:2.5px solid var(--accent)}.seg{display:flex;border:1.5px solid var(--line);border-radius:10px;overflow:hidden}.seg button{flex:1;padding:9px 0;border:0;background:#fff;font-size:14px;cursor:pointer}.seg button.on{background:var(--ink);color:#fff}.brand{font-size:11px;letter-spacing:.28em;color:var(--muted);font-weight:700;margin-bottom:6px}.tg{display:flex;justify-content:space-between;align-items:center;font-size:14px;padding:9px 0;border-bottom:1px solid var(--line)}.tg input{width:20px;height:20px;accent-color:var(--accent)}.ghost{width:100%;margin-top:12px;padding:11px;font-size:14px;border:1.5px solid var(--line);background:#fff;border-radius:10px;cursor:pointer}#add{width:100%;margin-top:24px;padding:14px;font-size:16px;font-weight:600;color:#fff;background:var(--accent);border:0;border-radius:12px;cursor:pointer}#add:disabled{opacity:.5;cursor:default}#modal{position:fixed;inset:0;background:#0006;display:none;align-items:center;justify-content:center;padding:20px}#modal .card{background:#fff;border-radius:14px;max-width:560px;width:100%;max-height:90vh;overflow:auto;padding:20px}#modal h2{font-size:17px;margin:0 0 6px}#modal img{width:100%;border-radius:10px;background:#eef0f4}#modal pre{font-size:12px;background:#f5f6f9;padding:12px;border-radius:10px;overflow:auto}#modal .close{float:right;border:0;background:none;font-size:22px;cursor:pointer}@media (max-width: 820px){#app{grid-template-columns:1fr;grid-template-rows:52vh auto;height:auto}aside{border-left:0;border-top:1px solid var(--line)}}</style>
+</head>
+<body>
+<div id="app">
+  <div id="view">
+    <div id="badge">Drag to rotate · scroll / pinch to zoom</div>
+    <div id="tier"></div>
+  </div>
+  <aside>
+    <div class="brand">HABEX PRINT CO.</div>
+    <h1>Custom Name Sign</h1>
+    <p class="sub">Interactive three.js configurator demo. Letters line up with exact spacing on a base sized to the character count, and the end caps never stretch. The letters and hand sign here are placeholder shapes: real CAD parts drop in as compressed .glb files.</p>
+
+    <label class="t" for="name">Your name</label>
+    <input id="name" type="text" maxlength="10" value="TIM" autocomplete="off" spellcheck="false">
+    <div class="hint">Letters A–Z, up to 10 characters.</div>
+
+    <label class="t zone">Hand sign color <span id="n-hand"></span></label>
+    <div class="sw" data-zone="hand"></div>
+    <label class="t zone">Letter color <span id="n-letters"></span></label>
+    <div class="sw" data-zone="letters"></div>
+    <label class="t zone">Base color <span id="n-base"></span></label>
+    <div class="sw" data-zone="base"></div>
+
+    <label class="t">PLA finish</label>
+    <div class="seg" id="finish">
+      <button data-f="matte">Matte</button><button data-f="basic" class="on">Basic</button><button data-f="silk">Silk</button>
+    </div>
+
+    <label class="t">Studio</label>
+    <label class="tg">Show 0.2 mm print layers (zoom in)<input type="checkbox" id="layers" checked></label>
+    <label class="tg">Turntable<input type="checkbox" id="spin"></label>
+    <button id="shot" class="ghost">⬇ Export 4K product photo</button>
+
+    <button id="add">Add to cart</button>
+    <div class="hint" style="margin-top:10px">Demo: shows the exact cart payload a Shopify store would receive.</div>
+    <div class="hint" style="margin-top:14px">Demo by Habex Studios · fictional store, sample pricing</div>
+  </aside>
+</div>
+<div id="modal"><div class="card">
+  <button class="close" aria-label="Close">×</button>
+  <h2>Cart payload</h2>
+  <p class="sub">On a live Shopify store this is sent to <code>/cart/add.js</code> (AJAX Cart API) as line item properties.</p>
+  <img id="snap" alt="Configured product snapshot">
+  <pre id="payload"></pre>
+</div></div>
+<script type="module" src="./app.min.js?v=bb8bb2241b"></script>
+</body>
+</html>

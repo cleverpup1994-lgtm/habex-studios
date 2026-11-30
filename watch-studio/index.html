@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Watch Studio · real-time 3D configurator demo</title>
+<style>:root{--bg:#0c0d10;--panel:#14161b;--line:#262a33;--ink:#f2f0ea;--muted:#9b9a94;--gold:#d8b46a}*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow:hidden}#app{display:grid;grid-template-columns:1fr 360px;height:100%}#view{position:relative;background:radial-gradient(ellipse at 50% 40%,#2a2c31,#121317 60%,#0b0c0f);transition:background .6s}#view.night{background:radial-gradient(ellipse at 50% 40%,#0d1420,#05070b 70%)}canvas{display:block;width:100%;height:100%;outline:none}.brand{position:absolute;left:24px;top:20px;letter-spacing:.32em;font-size:12px;color:#cfc9b8;text-transform:uppercase}.brand b{display:block;font-size:22px;letter-spacing:.12em;color:#fff;font-weight:600;margin-top:4px;text-transform:none}.views{position:absolute;left:50%;bottom:18px;transform:translate(-50%);display:flex;gap:6px;background:#0008;backdrop-filter:blur(10px);padding:6px;border-radius:99px;border:1px solid #ffffff14}.views button{border:0;background:none;color:#ddd;padding:8px 14px;border-radius:99px;font-size:13px;cursor:pointer}.views button.on{background:#fff;color:#111}.hint{position:absolute;right:20px;top:20px;font-size:12px;color:#8d8b85}aside{background:var(--panel);border-left:1px solid var(--line);overflow:auto;padding:22px 22px 120px}h2{font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);margin:22px 0 10px;font-weight:600}h2:first-child{margin-top:0}.sw{display:flex;flex-wrap:wrap;gap:10px}.sw button{width:42px;height:42px;border-radius:50%;border:2px solid transparent;cursor:pointer;padding:0;outline:2px solid transparent;outline-offset:2px}.sw button.on{outline-color:var(--gold)}.lbl{font-size:13px;color:#cfccc4;margin-top:8px;min-height:18px}.seg{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.seg.three{grid-template-columns:repeat(3,1fr)}.seg button{border:1px solid var(--line);background:#1a1d23;color:var(--ink);padding:11px 8px;border-radius:10px;font-size:13px;cursor:pointer}.seg button.on{border-color:var(--gold);background:#2a2418}input[type=text]{width:100%;background:#1a1d23;border:1px solid var(--line);color:var(--ink);padding:11px 12px;border-radius:10px;font-size:14px;outline:none}input[type=text]:focus{border-color:var(--gold)}.row{display:flex;gap:8px;margin-top:10px}.row button{flex:1}.toggle{display:flex;align-items:center;justify-content:space-between;padding:10px 0;font-size:14px;border-bottom:1px solid var(--line)}.toggle input{width:42px;height:24px;accent-color:var(--gold)}.buy{position:fixed;right:0;bottom:0;width:360px;background:#14161bee;backdrop-filter:blur(10px);border-top:1px solid var(--line);border-left:1px solid var(--line);padding:16px 22px}.price{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}.price b{font-size:26px;font-weight:600}.price small{color:var(--muted);font-size:12px}.cta{width:100%;border:0;border-radius:12px;padding:14px;background:linear-gradient(180deg,#e4c98a,#c79c4f);color:#1b1408;font-weight:700;font-size:15px;cursor:pointer}.ghost{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;background:#1a1d23;color:var(--ink);font-size:14px;cursor:pointer}#toast{position:fixed;left:50%;top:18px;transform:translate(-50%);background:#000d;color:#fff;padding:10px 16px;border-radius:99px;font-size:13px;opacity:0;transition:.3s;pointer-events:none;z-index:9}#toast.on{opacity:1}#loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#aaa;font-size:13px;letter-spacing:.2em}.note{font-size:11px;color:#6f6e69;margin-top:18px;line-height:1.5}@media (max-width:860px){#app{grid-template-columns:1fr;grid-template-rows:56vh 1fr}aside{border-left:0;border-top:1px solid var(--line);padding-bottom:150px}.buy{width:100%;border-left:0}.brand b{font-size:18px}.hint{display:none}}</style>
+</head>
+<body>
+<div id="app">
+  <div id="view">
+    <div id="loading">RENDERING…</div>
+    <div class="brand">Habex Atelier<b>Chronometer 01</b></div>
+    <div class="hint">Drag to rotate · scroll / pinch to zoom</div>
+    <div class="views" id="views">
+      <button data-v="hero" class="on">Hero</button>
+      <button data-v="dial">Dial macro</button>
+      <button data-v="side">Profile</button>
+      <button data-v="back">Caseback</button>
+    </div>
+  </div>
+  <aside>
+    <h2>Case</h2>
+    <div class="sw" id="metal"></div><div class="lbl" id="metalL"></div>
+    <h2>Dial</h2>
+    <div class="sw" id="dial"></div><div class="lbl" id="dialL"></div>
+    <h2>Dial finish</h2>
+    <div class="seg three" id="finish"></div>
+    <h2>Bezel</h2>
+    <div class="seg" id="bezel"></div>
+    <h2>Strap</h2>
+    <div class="seg" id="strap"></div>
+    <h2>Caseback engraving</h2>
+    <input type="text" id="engrave" maxlength="22" placeholder="e.g. Happy 10th · 2026">
+    <h2>Studio</h2>
+    <label class="toggle">Night mode (lume glow)<input type="checkbox" id="night"></label>
+    <label class="toggle">Turntable<input type="checkbox" id="spin"></label>
+    <div class="row"><button class="ghost" id="shot">⬇ Export 4K image</button></div>
+    <p class="note">Demo by Abelardo R. Everything here is generated in code with three.js: no 3D model files or photos. Fictional brand, sample pricing.</p>
+  </aside>
+</div>
+<div class="buy">
+  <div class="price"><small>Your configuration</small><b id="price">$0</b></div>
+  <button class="cta" id="cart">Add to cart</button>
+</div>
+<div id="toast"></div>
+<script type="module" src="./app.min.js?v=7df36db4c7"></script>
+</body>
+</html>

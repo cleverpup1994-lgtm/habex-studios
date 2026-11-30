@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Luces de navegación · demo three.js</title>
+<link rel="icon" href="data:,">
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#05080f;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#e8eef8}canvas{display:block;touch-action:none}.panel{position:absolute;background:#080e1ac7;border:1px solid rgba(255,255,255,.08);border-radius:12px;backdrop-filter:blur(6px)}#title{left:14px;top:14px;padding:12px 14px;max-width:330px}#title h1{font-size:16px;margin:0 0 4px}#title p{font-size:12px;margin:0;color:#9fb0c8;line-height:1.45}#hud{right:14px;top:14px;padding:10px 14px;font-size:13px;text-align:right}#hud b{font-size:20px;display:block}#mode{margin-top:8px;display:flex;gap:4px;justify-content:flex-end}#mode button{border:0;border-radius:8px;padding:6px 10px;background:#1b2740;color:#cfe0ff;cursor:pointer;font-size:12px}#mode button.on{background:#e8eef8;color:#0b1220}#info{left:14px;bottom:14px;padding:12px 14px;max-width:360px;font-size:13px;line-height:1.45;display:none}#info h2{font-size:14px;margin:0 0 6px}#info .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:middle;box-shadow:0 0 8px currentColor}#help{left:50%;transform:translate(-50%);bottom:14px;padding:7px 12px;font-size:12px;color:#9fb0c8;white-space:nowrap}#pad{position:absolute;right:14px;bottom:14px;display:none;grid-template-columns:repeat(3,52px);grid-template-rows:repeat(2,52px);gap:6px}#pad button{border:0;border-radius:12px;background:#142038d9;color:#e8eef8;font-size:20px;touch-action:none}#pad .up{grid-column:2}#pad .left{grid-column:1;grid-row:2}#pad .down{grid-column:2;grid-row:2}#pad .right{grid-column:3;grid-row:2}@media (pointer:coarse){#pad{display:grid}#help{display:none}#info{bottom:136px}}@media (max-width:640px){#title p{display:none}}</style>
+</head>
+<body>
+<div id="title" class="panel">
+  <h1>Luces de navegación · Región A</h1>
+  <p>Gobierna tu lancha y aprende a reconocer buques por sus luces. Las luces de costado, tope y alcance solo se ven desde sus sectores reales. Toca o haz clic en un barco, boya o faro para ver qué significa.</p>
+</div>
+<div id="hud" class="panel">
+  <span>Velocidad</span><b id="spd">0.0 kn</b>
+  <span>Rumbo</span><b id="hdg">000°</b>
+  <div id="mode"><button data-m="night" class="on">Noche</button><button data-m="day">Día</button></div>
+</div>
+<div id="info" class="panel"></div>
+<div id="help" class="panel"><b style="color:#ffd23a">Demo · Habex Studios</b> &nbsp;·&nbsp; W/S avante · atrás &nbsp;·&nbsp; A/D timón &nbsp;·&nbsp; arrastra para girar la cámara · rueda para zoom</div>
+<div id="pad"><button class="up" data-k="up">▲</button><button class="left" data-k="left">◀</button><button class="down" data-k="down">▼</button><button class="right" data-k="right">▶</button></div>
+<script type="module" src="./app.min.js?v=64a798562f"></script>
+</body>
+</html>
