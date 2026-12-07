@@ -217,3 +217,23 @@ footer .wrap { display: flex; justify-content: space-between; gap: 20px; flex-wr
 .card.cb input { font: inherit; font-size: 14px; border: 1px solid #f0cf9f; border-radius: 10px; padding: 9px 11px; background: #fff; outline: none; }
 .card.cb input:focus { border-color: var(--sun-2); }
 .card.cb .btn { justify-content: center; padding: 10px 14px; font-size: 14px; }
+
+/* mobile polish */
+.btn { white-space: nowrap; }
+.panel-head .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.panel-head > div:nth-child(2) { min-width: 0; }
+@media (max-width: 720px) {
+  .wrap { padding: 0 16px; }
+  .nav { padding: 14px 0; gap: 10px; }
+  .brand { font-size: 16px; gap: 8px; min-width: 0; }
+  .brand .sunmark { width: 30px; height: 30px; flex-shrink: 0; }
+  .nav-links { gap: 10px; }
+  .nav-links .btn { padding: 9px 14px; font-size: 14px; }
+  .ribbon { font-size: 12px; padding: 7px 12px; }
+  .stats { gap: 22px; }
+  .panel { right: 8px; left: 8px; width: auto; bottom: 88px; height: min(640px, calc(100dvh - 104px)); }
+  .panel-head { padding: 12px 12px; gap: 10px; }
+  .panel-head .t { font-size: 14px; }
+  .avatar { width: 34px; height: 34px; }
+  .fab { right: 16px; bottom: 16px; width: 58px; height: 58px; }
+}
