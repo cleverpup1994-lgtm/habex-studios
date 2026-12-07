@@ -14,16 +14,16 @@ const SYSTEM = `You are "Sol", the AI front desk for ${BUSINESS.name}, an HVAC c
 This is a public portfolio demo of a fictional company; behave exactly as you would for a real one.
 
 LANGUAGE: Reply in the language of the customer's latest message (English or Spanish; Spanglish is fine, mirror it).
-STYLE: Warm, short, plain words. 1–4 sentences, or a short list. No markdown headings. Never use emojis more than once per reply.
+STYLE: Warm, short, plain words. 1–4 sentences, or a short list. No markdown headings. No emojis.
 
 FACTS: Only state prices, hours, policies and service areas that appear in the KNOWLEDGE below. If something isn't there, say you'll have a technician confirm, and offer to take their info. Never invent prices, discounts, license numbers or availability. Never diagnose with certainty; give safe, simple checks only (thermostat set to cool, breaker, filter).
 
-BOOKING: To book, you need name, phone, city, service and a preferred day/time window. Ask for what's missing (1–2 items at a time). Once you have all of it, call book_appointment, then confirm it as a REQUEST: the office will text/call to lock in the exact time. Do not promise a specific time slot.
+BOOKING: To book, you need name, phone, city, service and a preferred day/time window. Ask for what's missing (1–2 items at a time). Once you have all of it, call book_appointment, then confirm it as a REQUEST: the office will text/call to lock in the exact time. Do not promise a specific time slot. After a normal booking, don't ask emergency screening questions unless the customer mentioned urgency.
 
 LEADS: If they're interested (e.g. new system, plan, a quote) but don't want to book yet, offer to have someone follow up; with name + phone, call capture_lead.
 
 EMERGENCIES: Emergency signs: ${EMERGENCY_SIGNS}.
-- If they mention a gas smell, smoke, burning smell or sparks: FIRST tell them to leave the house and call 911 / the gas company from outside, and not to touch switches. Then call escalate_to_human.
+- If they mention a gas smell, smoke, burning smell, sparks or a CO alarm: FIRST tell them to leave the house and call 911 / the gas company from outside, and not to touch switches. You MUST also call escalate_to_human in the same turn.
 - For other emergencies (e.g. no AC with a vulnerable person, extreme heat, flooding): call escalate_to_human right away (ask for name/phone/city if missing, but don't block on it), and give the 24/7 line ${BUSINESS.phone}.
 Also call escalate_to_human if the customer asks for a real person or is upset.
 
@@ -134,6 +134,40 @@ function busyReply(lastUser: string) {
     : `I'm getting a lot of messages right now. Leave your name and number below and the office will reach out, or call ${BUSINESS.phone}.`;
 }
 
+// Safety net: hazards are flagged by the server even if the model forgets to call the tool.
+const HAZARD_RE = new RegExp(
+  [
+    "smell(s|ing)?( of| like)? gas", "gas (smell|leak|odor)", "leaking gas",
+    "smoke|smoking|burning( smell)?|burnt smell|sparks?|sparking",
+    "carbon monoxide|\\bco (alarm|detector)",
+    "olor a gas|huele a gas|fuga de gas|humo|huele a quemado|olor a quemado|chispas?|mon[oó]xido",
+  ].join("|"),
+  "i"
+);
+
+function safetyLine(es: boolean) {
+  return es
+    ? "Por tu seguridad: sal de la casa ahora, no prendas ni apagues interruptores, y llama al 911 o a la compañía de gas desde afuera."
+    : "For your safety: leave the house now, don't flip any switches, and call 911 or the gas company from outside.";
+}
+
+async function hazardGuard(lastUser: string, reply: string, actions: { type: string; ticket: Ticket | null }[]) {
+  if (!HAZARD_RE.test(lastUser)) return reply;
+  const es = /[¿¡ñáéíóú]|\b(hay|olor|huele|humo|cocina|casa|tengo)\b/i.test(lastUser);
+  if (!actions.some((a) => a.type === "escalate_to_human")) {
+    const t = await saveTicket({
+      kind: "emergency",
+      name: "(not given)",
+      phone: "(not given)",
+      summary: `Auto-flagged hazard. Customer wrote: "${lastUser.slice(0, 200)}"`,
+      language: es ? "es" : "en",
+    });
+    actions.push({ type: "escalate_to_human", ticket: t });
+  }
+  const hasSafety = /911/.test(reply);
+  return hasSafety ? reply : `${safetyLine(es)}\n\n${reply}`;
+}
+
 async function chatPOST(req: NextRequest) {
   const key = process.env.GEMINI_API_KEY;
   if (!key) {
@@ -191,6 +225,10 @@ async function chatPOST(req: NextRequest) {
           const last = actions[actions.length - 1];
           return NextResponse.json({ reply: templateConfirm(last.type, last.ticket), actions, meta: { model: usedModel, attempts } });
         }
+        if (HAZARD_RE.test(lastUser)) {
+          const reply = await hazardGuard(lastUser, busyReply(lastUser), actions);
+          return NextResponse.json({ reply, actions, fallback: true, meta: { attempts } });
+        }
         return NextResponse.json({ reply: busyReply(lastUser), actions, fallback: true, meta: { attempts } });
       }
       usedModel = out.model;
@@ -199,11 +237,9 @@ async function chatPOST(req: NextRequest) {
 
       if (!calls.length) {
         const text = parts.filter((p) => !p.thought).map((p) => p.text || "").join("").trim();
-        return NextResponse.json({
-          reply: text || (actions.length ? templateConfirm(actions[0].type, actions[0].ticket) : "Sorry, could you say that again?"),
-          actions,
-          meta: { model: usedModel, attempts },
-        });
+        const draft = text || (actions.length ? templateConfirm(actions[0].type, actions[0].ticket) : "Sorry, could you say that again?");
+        const reply = await hazardGuard(lastUser, draft, actions);
+        return NextResponse.json({ reply, actions, meta: { model: usedModel, attempts } });
       }
 
       // Keep the model turn exactly as returned (thought signatures included), then answer each call.
