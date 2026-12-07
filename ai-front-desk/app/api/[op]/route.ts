@@ -90,8 +90,13 @@ const TOOLS = [
 
 type Args = Record<string, string>;
 
-async function runTool(name: string, a: Args) {
+function cleanSession(v: unknown): string | undefined {
+  return typeof v === "string" && /^[a-zA-Z0-9-]{8,64}$/.test(v) ? v : undefined;
+}
+
+async function runTool(name: string, a: Args, session_id?: string) {
   const base = {
+    session_id,
     name: (a.name || "").trim() || "(not given)",
     phone: (a.phone || "").trim() || "(not given)",
     city: a.city,
@@ -151,7 +156,7 @@ function safetyLine(es: boolean) {
     : "For your safety: leave the house now, don't flip any switches, and call 911 or the gas company from outside.";
 }
 
-async function hazardGuard(lastUser: string, reply: string, actions: { type: string; ticket: Ticket | null }[]) {
+async function hazardGuard(lastUser: string, reply: string, actions: { type: string; ticket: Ticket | null }[], session_id?: string) {
   if (!HAZARD_RE.test(lastUser)) return reply;
   const es = /[¿¡ñáéíóú]|\b(hay|olor|huele|humo|cocina|casa|tengo)\b/i.test(lastUser);
   if (!actions.some((a) => a.type === "escalate_to_human")) {
@@ -161,6 +166,7 @@ async function hazardGuard(lastUser: string, reply: string, actions: { type: str
       phone: "(not given)",
       summary: `Auto-flagged hazard. Customer wrote: "${lastUser.slice(0, 200)}"`,
       language: es ? "es" : "en",
+      session_id,
     });
     actions.push({ type: "escalate_to_human", ticket: t });
   }
@@ -191,12 +197,13 @@ async function chatPOST(req: NextRequest) {
     });
   }
 
-  let body: { messages?: Msg[] };
+  let body: { messages?: Msg[]; session?: string };
   try {
     body = await req.json();
   } catch {
     return NextResponse.json({ error: "bad json" }, { status: 400 });
   }
+  const session = cleanSession(body.session);
   const history = (body.messages ?? [])
     .filter((m) => m && typeof m.text === "string" && m.text.trim())
     .slice(-16)
@@ -226,7 +233,7 @@ async function chatPOST(req: NextRequest) {
           return NextResponse.json({ reply: templateConfirm(last.type, last.ticket), actions, meta: { model: usedModel, attempts } });
         }
         if (HAZARD_RE.test(lastUser)) {
-          const reply = await hazardGuard(lastUser, busyReply(lastUser), actions);
+          const reply = await hazardGuard(lastUser, busyReply(lastUser), actions, session);
           return NextResponse.json({ reply, actions, fallback: true, meta: { attempts } });
         }
         return NextResponse.json({ reply: busyReply(lastUser), actions, fallback: true, meta: { attempts } });
@@ -238,7 +245,7 @@ async function chatPOST(req: NextRequest) {
       if (!calls.length) {
         const text = parts.filter((p) => !p.thought).map((p) => p.text || "").join("").trim();
         const draft = text || (actions.length ? templateConfirm(actions[0].type, actions[0].ticket) : "Sorry, could you say that again?");
-        const reply = await hazardGuard(lastUser, draft, actions);
+        const reply = await hazardGuard(lastUser, draft, actions, session);
         return NextResponse.json({ reply, actions, meta: { model: usedModel, attempts } });
       }
 
@@ -246,7 +253,7 @@ async function chatPOST(req: NextRequest) {
       contents.push({ role: "model", parts });
       const responses: Part[] = [];
       for (const c of calls) {
-        const r = await runTool(c.name, (c.args ?? {}) as Args);
+        const r = await runTool(c.name, (c.args ?? {}) as Args, session);
         actions.push({ type: c.name, ticket: r.ticket });
         responses.push({ functionResponse: { name: c.name, response: r.result } });
       }
@@ -264,7 +271,7 @@ async function chatPOST(req: NextRequest) {
 async function leadPOST(req: NextRequest) {
   const ip = (req.headers.get("x-forwarded-for") || "local").split(",")[0].trim();
   if (!checkLimit(ip).ok) return NextResponse.json({ error: "limit" }, { status: 429 });
-  let b: { name?: string; phone?: string; note?: string; language?: string };
+  let b: { name?: string; phone?: string; note?: string; language?: string; session?: string };
   try {
     b = await req.json();
   } catch {
@@ -281,6 +288,7 @@ async function leadPOST(req: NextRequest) {
     phone,
     summary: ((b.note || "").trim().slice(0, 400) || "Callback requested from chat form") + " (via callback form)",
     language: b.language === "es" ? "es" : "en",
+    session_id: cleanSession(b.session),
   });
   return NextResponse.json({ ok: true, ticket: t });
 }

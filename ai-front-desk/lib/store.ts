@@ -17,11 +17,12 @@ export interface Ticket {
   summary: string;
   language?: string;
   status: string;
+  session_id?: string;
 }
 
 let sb: SupabaseClient | null = null;
 function supa(): SupabaseClient | null {
-  const url = process.env.SUPABASE_URL;
+  const url = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !key) return null;
   if (!sb) sb = createClient(url, key, { auth: { persistSession: false } });
@@ -54,23 +55,55 @@ export function storageMode() {
   return supa() ? "supabase" : "memory";
 }
 
+const EMPTY = new Set(["", "(not given)"]);
+function merge(prev: Ticket, next: Partial<Ticket>): Partial<Ticket> {
+  // Keep earlier details unless the new ones are better (e.g. a name arrives later in the chat).
+  const out: Partial<Ticket> = {};
+  for (const k of ["name", "phone", "city", "service", "preferred_time", "language"] as const) {
+    const v = next[k];
+    if (v && !EMPTY.has(String(v)) && v !== prev[k]) out[k] = v;
+  }
+  if (next.summary && next.summary !== prev.summary) {
+    out.summary = prev.summary.startsWith("Auto-flagged") || !prev.summary ? next.summary : `${next.summary} | Earlier: ${prev.summary}`.slice(0, 600);
+  }
+  return out;
+}
+
+/** Insert a ticket, or update the open ticket of the same kind from the same chat session. */
 export async function saveTicket(t: Omit<Ticket, "id" | "created_at" | "status">): Promise<Ticket> {
   const client = supa();
+  const since = new Date(Date.now() - 3 * 3600e3).toISOString();
   if (client) {
-    const { data, error } = await client
-      .from("tickets")
-      .insert({ ...t, status: "new" })
-      .select()
-      .single();
+    if (t.session_id) {
+      const { data: found } = await client
+        .from("tickets")
+        .select("*")
+        .eq("session_id", t.session_id)
+        .eq("kind", t.kind)
+        .gte("created_at", since)
+        .order("created_at", { ascending: false })
+        .limit(1);
+      const prev = (found?.[0] as Ticket) || null;
+      if (prev) {
+        const patch = merge(prev, t);
+        if (!Object.keys(patch).length) return prev;
+        const { data, error } = await client.from("tickets").update(patch).eq("id", prev.id).select().single();
+        if (error) throw new Error(error.message);
+        return data as Ticket;
+      }
+    }
+    const { data, error } = await client.from("tickets").insert({ ...t, status: "new" }).select().single();
     if (error) throw new Error(error.message);
     return data as Ticket;
   }
-  const rec: Ticket = {
-    ...t,
-    id: crypto.randomUUID(),
-    created_at: new Date().toISOString(),
-    status: "new",
-  };
+  if (t.session_id) {
+    const prev = mem().find((x) => x.session_id === t.session_id && x.kind === t.kind && x.created_at >= since);
+    if (prev) {
+      Object.assign(prev, merge(prev, t));
+      return prev;
+    }
+  }
+  const rec: Ticket = { ...t, id: crypto.randomUUID(), created_at: new Date().toISOString(), status: "new" };
   mem().unshift(rec);
   if (mem().length > 200) mem().length = 200;
   return rec;

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 type Ticket = {
   id: string;
+  language?: string;
   kind: "booking" | "lead" | "emergency";
   service?: string;
   preferred_time?: string;
@@ -106,6 +107,7 @@ export default function ChatWidget() {
   const [busy, setBusy] = useState(false);
   const [hint, setHint] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
+  const sessionRef = useRef<string>("");
   const t = COPY[lang];
 
   // restore session
@@ -116,14 +118,16 @@ export default function ChatWidget() {
         const s = JSON.parse(raw);
         if (Array.isArray(s.items)) setItems(s.items);
         if (s.lang === "es" || s.lang === "en") setLang(s.lang);
+        if (typeof s.session === "string") sessionRef.current = s.session;
       }
     } catch {}
+    if (!sessionRef.current) sessionRef.current = crypto.randomUUID();
     const h = setTimeout(() => setHint(true), 2500);
     return () => clearTimeout(h);
   }, []);
   useEffect(() => {
     try {
-      sessionStorage.setItem("rgc-chat", JSON.stringify({ items, lang }));
+      sessionStorage.setItem("rgc-chat", JSON.stringify({ items, lang, session: sessionRef.current }));
     } catch {}
   }, [items, lang]);
   useEffect(() => {
@@ -146,7 +150,7 @@ export default function ChatWidget() {
         const res = await fetch("/api/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ messages: history }),
+          body: JSON.stringify({ messages: history, session: sessionRef.current }),
         });
         const data = await res.json();
         const add: Item[] = [];
@@ -181,6 +185,7 @@ export default function ChatWidget() {
 
   const reset = () => {
     setItems([]);
+    sessionRef.current = crypto.randomUUID();
     try { sessionStorage.removeItem("rgc-chat"); } catch {}
   };
 
@@ -209,23 +214,30 @@ export default function ChatWidget() {
                   {it.role === "user" ? it.text : <Rich text={it.text} />}
                 </div>
               ) : it.kind === "callback" ? (
-                <Callback key={i} done={!!it.done} t={t} lang={lang} onDone={() =>
+                <Callback key={i} done={!!it.done} t={t} lang={lang} session={sessionRef.current} onDone={() =>
                   setItems((cur) => cur.map((x, j) => (j === i ? { kind: "callback", done: true } : x)))
                 } />
               ) : (
                 <div key={i} className={`card ${it.ticket.kind}`}>
-                  <div className="h">
-                    {it.ticket.kind === "booking" ? "📅" : it.ticket.kind === "lead" ? "📝" : "🚨"} {t[it.ticket.kind]}
-                  </div>
-                  <div className="r">
-                    {[it.ticket.service, it.ticket.preferred_time, it.ticket.city].filter(Boolean).join(" · ")}
-                    {" · "}{t.ref} {it.ticket.id.slice(0, 8).toUpperCase()}
-                  </div>
-                  {it.ticket.kind === "emergency" && (
-                    <div style={{ marginTop: 6 }}>
-                      {t.callNow}: <a href="tel:+19565550142">{PHONE}</a>
-                    </div>
-                  )}
+                  {(() => {
+                    const tt = COPY[it.ticket.language === "es" ? "es" : it.ticket.language === "en" ? "en" : lang];
+                    const meta = [it.ticket.service, it.ticket.preferred_time, it.ticket.city, `${tt.ref} ${it.ticket.id.slice(0, 8).toUpperCase()}`]
+                      .filter(Boolean)
+                      .join(" · ");
+                    return (
+                      <>
+                        <div className="h">
+                          {it.ticket.kind === "booking" ? "📅" : it.ticket.kind === "lead" ? "📝" : "🚨"} {tt[it.ticket.kind]}
+                        </div>
+                        <div className="r">{meta}</div>
+                        {it.ticket.kind === "emergency" && (
+                          <div style={{ marginTop: 6 }}>
+                            {tt.callNow}: <a href="tel:+19565550142">{PHONE}</a>
+                          </div>
+                        )}
+                      </>
+                    );
+                  })()}
                 </div>
               )
             )}
@@ -288,7 +300,7 @@ export default function ChatWidget() {
   );
 }
 
-function Callback({ done, t, lang, onDone }: { done: boolean; t: (typeof COPY)["en"]; lang: string; onDone: () => void }) {
+function Callback({ done, t, lang, session, onDone }: { done: boolean; t: (typeof COPY)["en"]; lang: string; session: string; onDone: () => void }) {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [note, setNote] = useState("");
@@ -306,7 +318,7 @@ function Callback({ done, t, lang, onDone }: { done: boolean; t: (typeof COPY)["
           const r = await fetch("/api/lead", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ name, phone, note, language: lang }),
+            body: JSON.stringify({ name, phone, note, language: lang, session }),
           });
           if (r.ok) onDone(); else setErr(t.cbErr);
         } catch { setErr(t.cbErr); }
