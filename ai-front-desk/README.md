@@ -9,6 +9,7 @@ A bilingual (English/Spanish) AI customer-support chatbot for a home-services bu
 - Captures leads with a short summary for the office
 - Owner dashboard at `/admin` with live updates and status tracking
 - Abuse guard: per-IP and site-wide daily caps
+- Never dead-ends: if every AI model is busy, the chat shows a callback form that saves a lead without AI
 
 **Stack:** Next.js (App Router) · Gemini API (free tier) · Supabase (optional) · Vercel
 
@@ -16,7 +17,7 @@ A bilingual (English/Spanish) AI customer-support chatbot for a home-services bu
 | Name | Required | Notes |
 |---|---|---|
 | `GEMINI_API_KEY` | yes | From Google AI Studio |
-| `GEMINI_MODEL` | no | Default `gemini-2.5-flash` (falls back to `gemini-flash-latest`) |
+| `GEMINI_MODELS` | no | Comma list tried in order. Default `gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-flash-latest`. Models that are busy, slow (14s) or unknown are skipped automatically. |
 | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | no | If set, tickets persist in Supabase (`supabase/schema.sql`). Otherwise they're kept in memory. |
 | `DAILY_CAP` / `PER_IP_CAP` | no | Defaults 400 / 25 messages per day |
 | `ADMIN_KEY` | no | Header `x-admin-key` shows unmasked phone numbers |
