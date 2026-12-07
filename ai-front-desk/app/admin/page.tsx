@@ -83,7 +83,7 @@ export default function Admin() {
       <div className="tabs">
         {(["all", "booking", "lead", "emergency"] as const).map((k) => (
           <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>
-            {k === "all" ? "All" : (k === "emergency" ? "Emergencies" : LABEL[k] + "s")}
+            {k === "all" ? "All" : k === "emergency" ? "Emergencies" : LABEL[k] + "s"}
           </button>
         ))}
       </div>

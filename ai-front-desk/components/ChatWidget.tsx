@@ -12,7 +12,33 @@ type Ticket = {
 };
 type Item =
   | { kind: "msg"; role: "user" | "assistant"; text: string }
-  | { kind: "card"; ticket: Ticket };
+  | { kind: "card"; ticket: Ticket }
+  | { kind: "callback"; done?: boolean };
+
+// Minimal, safe formatter for AI replies: **bold** and "- " / "* " bullet lines.
+function Rich({ text }: { text: string }) {
+  const lines = text.replace(/\r/g, "").split("\n");
+  const out: React.ReactNode[] = [];
+  let bullets: string[] = [];
+  const inline = (l: string, k: string) =>
+    l.split(/(\*\*[^*]+\*\*)/g).map((seg, i) =>
+      seg.startsWith("**") && seg.endsWith("**") && seg.length > 4 ? <strong key={k + i}>{seg.slice(2, -2)}</strong> : <span key={k + i}>{seg}</span>
+    );
+  const flush = (k: string) => {
+    if (bullets.length) {
+      out.push(<ul key={"u" + k}>{bullets.map((b, i) => <li key={i}>{inline(b, k + "b" + i)}</li>)}</ul>);
+      bullets = [];
+    }
+  };
+  lines.forEach((l, i) => {
+    const m = l.match(/^\s*[-*•]\s+(.*)$/);
+    if (m) { bullets.push(m[1]); return; }
+    flush(String(i));
+    if (l.trim()) out.push(<p key={"p" + i}>{inline(l, "l" + i)}</p>);
+  });
+  flush("end");
+  return <>{out}</>;
+}
 
 const PHONE = "(956) 555-0142";
 
@@ -30,6 +56,13 @@ const COPY = {
     ref: "Ref",
     callNow: "Call the 24/7 line",
     disclaimer: "Demo · AI can make mistakes. Fictional business.",
+    cbTitle: "Leave your info and we'll reach out",
+    cbName: "Your name",
+    cbPhone: "Phone number",
+    cbNote: "What do you need? (optional)",
+    cbSend: "Request a callback",
+    cbDone: "Got it! The office will contact you soon.",
+    cbErr: "Please enter your name and a valid phone number.",
   },
   es: {
     hello:
@@ -44,6 +77,13 @@ const COPY = {
     ref: "Ref",
     callNow: "Llama a la línea 24/7",
     disclaimer: "Demo · La IA puede equivocarse. Negocio ficticio.",
+    cbTitle: "Déjanos tus datos y te contactamos",
+    cbName: "Tu nombre",
+    cbPhone: "Número de teléfono",
+    cbNote: "¿Qué necesitas? (opcional)",
+    cbSend: "Pedir que me llamen",
+    cbDone: "¡Listo! La oficina te contactará pronto.",
+    cbErr: "Escribe tu nombre y un número válido.",
   },
 };
 
@@ -112,9 +152,14 @@ export default function ChatWidget() {
         const add: Item[] = [];
         for (const a of data.actions ?? []) if (a.ticket) add.push({ kind: "card", ticket: a.ticket });
         add.push({ kind: "msg", role: "assistant", text: data.reply ?? "…" });
+        if (data.fallback) add.push({ kind: "callback" });
         setItems((cur) => [...cur, ...add]);
       } catch {
-        setItems((cur) => [...cur, { kind: "msg", role: "assistant", text: `Connection problem. Please call ${PHONE}.` }]);
+        setItems((cur) => [
+          ...cur,
+          { kind: "msg", role: "assistant", text: `Connection problem. Please call ${PHONE}, or leave your info below.` },
+          { kind: "callback" },
+        ]);
       } finally {
         setBusy(false);
       }
@@ -160,7 +205,13 @@ export default function ChatWidget() {
             <div className="m bot">{t.hello}</div>
             {items.map((it, i) =>
               it.kind === "msg" ? (
-                <div key={i} className={`m ${it.role === "user" ? "user" : "bot"}`}>{it.text}</div>
+                <div key={i} className={`m ${it.role === "user" ? "user" : "bot"}`}>
+                  {it.role === "user" ? it.text : <Rich text={it.text} />}
+                </div>
+              ) : it.kind === "callback" ? (
+                <Callback key={i} done={!!it.done} t={t} lang={lang} onDone={() =>
+                  setItems((cur) => cur.map((x, j) => (j === i ? { kind: "callback", done: true } : x)))
+                } />
               ) : (
                 <div key={i} className={`card ${it.ticket.kind}`}>
                   <div className="h">
@@ -234,5 +285,40 @@ export default function ChatWidget() {
         )}
       </button>
     </>
+  );
+}
+
+function Callback({ done, t, lang, onDone }: { done: boolean; t: (typeof COPY)["en"]; lang: string; onDone: () => void }) {
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [note, setNote] = useState("");
+  const [err, setErr] = useState("");
+  const [sending, setSending] = useState(false);
+  if (done) return <div className="card lead"><div className="h">✅ {t.cbDone}</div></div>;
+  return (
+    <form
+      className="card lead cb"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        if (!name.trim() || phone.replace(/\D/g, "").length < 7) { setErr(t.cbErr); return; }
+        setSending(true);
+        try {
+          const r = await fetch("/api/lead", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ name, phone, note, language: lang }),
+          });
+          if (r.ok) onDone(); else setErr(t.cbErr);
+        } catch { setErr(t.cbErr); }
+        finally { setSending(false); }
+      }}
+    >
+      <div className="h">📞 {t.cbTitle}</div>
+      <input value={name} onChange={(e) => setName(e.target.value)} placeholder={t.cbName} maxLength={80} />
+      <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder={t.cbPhone} inputMode="tel" maxLength={30} />
+      <input value={note} onChange={(e) => setNote(e.target.value)} placeholder={t.cbNote} maxLength={300} />
+      {err && <div className="r" style={{ color: "var(--red)" }}>{err}</div>}
+      <button className="btn" type="submit" disabled={sending}>{t.cbSend}</button>
+    </form>
   );
 }

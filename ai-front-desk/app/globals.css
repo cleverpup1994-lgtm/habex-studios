@@ -206,3 +206,14 @@ footer .wrap { display: flex; justify-content: space-between; gap: 20px; flex-wr
   .panel { right: 12px; bottom: 92px; }
   .row { grid-template-columns: 1fr; }
 }
+
+/* rich replies + callback form */
+.m.bot p { margin: 0 0 6px; }
+.m.bot p:last-child { margin-bottom: 0; }
+.m.bot ul { margin: 4px 0 6px; padding-left: 18px; }
+.m.bot li { margin: 2px 0; }
+.m.bot { white-space: normal; }
+.card.cb { display: flex; flex-direction: column; gap: 8px; }
+.card.cb input { font: inherit; font-size: 14px; border: 1px solid #f0cf9f; border-radius: 10px; padding: 9px 11px; background: #fff; outline: none; }
+.card.cb input:focus { border-color: var(--sun-2); }
+.card.cb .btn { justify-content: center; padding: 10px 14px; font-size: 14px; }

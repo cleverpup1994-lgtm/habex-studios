@@ -2,9 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { BUSINESS, EMERGENCY_SIGNS, knowledgeText } from "@/lib/kb";
 import { saveTicket, Ticket, listTickets, setStatus, storageMode } from "@/lib/store";
 import { checkLimit } from "@/lib/limits";
+import { generate, Attempt, Content, Part } from "@/lib/gemini";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 type Msg = { role: "user" | "assistant"; text: string };
 
@@ -85,55 +87,51 @@ const TOOLS = [
   },
 ];
 
-type Part = {
-  text?: string;
-  functionCall?: { name: string; args?: Record<string, string> };
-  [k: string]: unknown;
-};
-type Content = { role: "user" | "model"; parts: Part[] };
 
-async function callGemini(contents: Content[], model: string, key: string) {
-  const res = await fetch(
-    `${process.env.GEMINI_BASE_URL || "https://generativelanguage.googleapis.com"}/v1beta/models/${model}:generateContent`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: SYSTEM }] },
-        contents,
-        tools: TOOLS,
-        generationConfig: {
-          temperature: 0.4,
-          maxOutputTokens: 1024,
-          // 2.5 models "think" by default, which adds seconds. A front desk doesn't need it.
-          ...(model.includes("2.5") ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
-        },
-      }),
-      signal: AbortSignal.timeout(20000),
-    }
-  );
-  return res;
-}
+type Args = Record<string, string>;
 
-async function runTool(call: { name: string; args?: Record<string, string> }) {
-  const a = call.args ?? {};
+async function runTool(name: string, a: Args) {
   const base = {
-    name: a.name || "(not given)",
-    phone: a.phone || "(not given)",
+    name: (a.name || "").trim() || "(not given)",
+    phone: (a.phone || "").trim() || "(not given)",
     city: a.city,
-    language: a.language,
+    language: a.language === "es" ? "es" : "en",
   };
   let t: Ticket;
-  if (call.name === "book_appointment") {
+  if (name === "book_appointment") {
     t = await saveTicket({ ...base, kind: "booking", service: a.service, preferred_time: a.preferred_time, summary: a.summary || "" });
-  } else if (call.name === "capture_lead") {
+  } else if (name === "capture_lead") {
     t = await saveTicket({ ...base, kind: "lead", service: a.service, summary: a.summary || "" });
-  } else if (call.name === "escalate_to_human") {
+  } else if (name === "escalate_to_human") {
     t = await saveTicket({ ...base, kind: "emergency", summary: a.reason || "" });
   } else {
-    return { result: { ok: false, error: "unknown tool" }, ticket: null };
+    return { result: { ok: false, error: "unknown tool" }, ticket: null as Ticket | null };
   }
-  return { result: { ok: true, reference: t.id.slice(0, 8).toUpperCase() }, ticket: t };
+  return { result: { ok: true, reference: t.id.slice(0, 8).toUpperCase() }, ticket: t as Ticket | null };
+}
+
+// If the model can't write the confirmation, we still confirm in the customer's language.
+function templateConfirm(type: string, t: Ticket | null) {
+  const es = t?.language === "es";
+  const ref = t ? t.id.slice(0, 8).toUpperCase() : "";
+  if (type === "book_appointment")
+    return es
+      ? `¡Listo! Tu solicitud de cita quedó registrada (Ref ${ref}). La oficina te va a mandar mensaje o llamar para confirmar la hora exacta.`
+      : `You're all set! Your appointment request is in (Ref ${ref}). The office will text or call you to lock in the exact time.`;
+  if (type === "capture_lead")
+    return es
+      ? `Gracias, ya guardé tus datos (Ref ${ref}). Alguien del equipo te contacta pronto.`
+      : `Thanks, I've saved your info (Ref ${ref}). Someone from the team will reach out soon.`;
+  return es
+    ? `Ya avisé al técnico de guardia (Ref ${ref}). Si es urgente, llama ahora a la línea 24/7: ${BUSINESS.phone}.`
+    : `I've alerted the on-call technician (Ref ${ref}). If it's urgent, call the 24/7 line now: ${BUSINESS.phone}.`;
+}
+
+function busyReply(lastUser: string) {
+  const es = /[¿¡ñáéíóú]|\b(hola|aire|cita|precio|cu[aá]nto|gracias|necesito|tengo|quiero)\b/i.test(lastUser);
+  return es
+    ? `Estoy recibiendo muchos mensajes ahorita. Déjame tu nombre y número abajo y la oficina te contacta, o llama al ${BUSINESS.phone}.`
+    : `I'm getting a lot of messages right now. Leave your name and number below and the office will reach out, or call ${BUSINESS.phone}.`;
 }
 
 async function chatPOST(req: NextRequest) {
@@ -142,6 +140,7 @@ async function chatPOST(req: NextRequest) {
     return NextResponse.json({
       reply: "The demo's AI key isn't set up yet. (Owner: add GEMINI_API_KEY in Vercel → Settings → Environment Variables, then redeploy.)",
       actions: [],
+      fallback: true,
     });
   }
 
@@ -154,6 +153,7 @@ async function chatPOST(req: NextRequest) {
           ? "You've reached today's message limit for this demo. Thanks for trying it! / Llegaste al límite de mensajes de hoy para este demo."
           : "This demo hit its daily limit. Please try again tomorrow. / El demo llegó a su límite de hoy.",
       actions: [],
+      fallback: true,
     });
   }
 
@@ -170,64 +170,84 @@ async function chatPOST(req: NextRequest) {
       role: m.role === "assistant" ? "model" : "user",
       parts: [{ text: m.text.slice(0, 1000) }],
     }));
+  while (history.length && history[0].role !== "user") history.shift();
   if (!history.length || history[history.length - 1].role !== "user") {
     return NextResponse.json({ error: "last message must be from user" }, { status: 400 });
   }
-  // Gemini wants the conversation to start with a user turn.
-  while (history.length && history[0].role !== "user") history.shift();
+  const lastUser = history[history.length - 1].parts[0].text || "";
 
-  const models = [process.env.GEMINI_MODEL || "gemini-2.5-flash", "gemini-flash-latest"];
+  const deadline = Date.now() + 40_000;
+  const attempts: Attempt[] = [];
   const actions: { type: string; ticket: Ticket | null }[] = [];
   const contents = [...history];
+  let usedModel = "";
 
   try {
-    for (let step = 0; step < 4; step++) {
-      let res: Response | null = null;
-      for (const m of models) {
-        res = await callGemini(contents, m, key);
-        if (res.status !== 404) break;
+    for (let step = 0; step < 3; step++) {
+      const out = await generate({ key, system: SYSTEM, contents, tools: TOOLS, deadline, attempts });
+      if (!out) {
+        // AI unavailable. If we already saved something, confirm it; otherwise offer the callback form.
+        if (actions.length) {
+          const last = actions[actions.length - 1];
+          return NextResponse.json({ reply: templateConfirm(last.type, last.ticket), actions, meta: { model: usedModel, attempts } });
+        }
+        return NextResponse.json({ reply: busyReply(lastUser), actions, fallback: true, meta: { attempts } });
       }
-      if (!res || !res.ok) {
-        const status = res?.status ?? 0;
-        console.error("Gemini error", status, res ? await res.text() : "");
-        return NextResponse.json({
-          reply:
-            status === 429
-              ? "I'm getting a lot of messages right now. Please try again in a minute, or call " + BUSINESS.phone + "."
-              : "Sorry, I'm having trouble right now. Please call " + BUSINESS.phone + ".",
-          actions,
-        });
-      }
-      const data = await res.json();
-      const content: Content | undefined = data?.candidates?.[0]?.content;
-      const parts = content?.parts ?? [];
+      usedModel = out.model;
+      const parts = out.content.parts as Part[];
       const calls = parts.filter((p) => p.functionCall).map((p) => p.functionCall!);
 
       if (!calls.length) {
-        const text = parts.map((p) => p.text || "").join("").trim();
-        return NextResponse.json({ reply: text || "Sorry, could you say that again?", actions });
+        const text = parts.filter((p) => !p.thought).map((p) => p.text || "").join("").trim();
+        return NextResponse.json({
+          reply: text || (actions.length ? templateConfirm(actions[0].type, actions[0].ticket) : "Sorry, could you say that again?"),
+          actions,
+          meta: { model: usedModel, attempts },
+        });
       }
 
-      // Keep the model turn as returned (including any thought signatures), then answer each call.
+      // Keep the model turn exactly as returned (thought signatures included), then answer each call.
       contents.push({ role: "model", parts });
       const responses: Part[] = [];
       for (const c of calls) {
-        const out = await runTool(c);
-        actions.push({ type: c.name, ticket: out.ticket });
-        responses.push({ functionResponse: { name: c.name, response: out.result } });
+        const r = await runTool(c.name, (c.args ?? {}) as Args);
+        actions.push({ type: c.name, ticket: r.ticket });
+        responses.push({ functionResponse: { name: c.name, response: r.result } });
       }
       contents.push({ role: "user", parts: responses });
     }
-    return NextResponse.json({ reply: "Your request is saved. The office will follow up shortly.", actions });
+    const last = actions[actions.length - 1];
+    return NextResponse.json({ reply: last ? templateConfirm(last.type, last.ticket) : busyReply(lastUser), actions, meta: { model: usedModel, attempts } });
   } catch (e) {
     console.error("chat failed", e);
-    return NextResponse.json({
-      reply: "Sorry, something went wrong on my end. Please call " + BUSINESS.phone + ".",
-      actions,
-    });
+    return NextResponse.json({ reply: busyReply(lastUser), actions, fallback: true, meta: { attempts } });
   }
 }
 
+// No-AI callback form (used when the AI is busy). Rate-limited by the same per-IP guard.
+async function leadPOST(req: NextRequest) {
+  const ip = (req.headers.get("x-forwarded-for") || "local").split(",")[0].trim();
+  if (!checkLimit(ip).ok) return NextResponse.json({ error: "limit" }, { status: 429 });
+  let b: { name?: string; phone?: string; note?: string; language?: string };
+  try {
+    b = await req.json();
+  } catch {
+    return NextResponse.json({ error: "bad json" }, { status: 400 });
+  }
+  const name = (b.name || "").trim().slice(0, 80);
+  const phone = (b.phone || "").trim().slice(0, 30);
+  if (!name || phone.replace(/\D/g, "").length < 7) {
+    return NextResponse.json({ error: "name and phone required" }, { status: 400 });
+  }
+  const t = await saveTicket({
+    kind: "lead",
+    name,
+    phone,
+    summary: ((b.note || "").trim().slice(0, 400) || "Callback requested from chat form") + " (via callback form)",
+    language: b.language === "es" ? "es" : "en",
+  });
+  return NextResponse.json({ ok: true, ticket: t });
+}
 
 // Demo dashboard: public read so portfolio visitors can see what the bot captured.
 // Phone numbers are masked unless the request carries the ADMIN_KEY (if one is set).
@@ -260,6 +280,7 @@ type Ctx = { params: Promise<{ op: string }> };
 export async function POST(req: NextRequest, ctx: Ctx) {
   const { op } = await ctx.params;
   if (op === "chat") return chatPOST(req);
+  if (op === "lead") return leadPOST(req);
   return NextResponse.json({ error: "not found" }, { status: 404 });
 }
 export async function GET(req: NextRequest, ctx: Ctx) {
