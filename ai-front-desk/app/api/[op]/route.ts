@@ -102,8 +102,14 @@ async function callGemini(contents: Content[], model: string, key: string) {
         systemInstruction: { parts: [{ text: SYSTEM }] },
         contents,
         tools: TOOLS,
-        generationConfig: { temperature: 0.4, maxOutputTokens: 1024 },
+        generationConfig: {
+          temperature: 0.4,
+          maxOutputTokens: 1024,
+          // 2.5 models "think" by default, which adds seconds. A front desk doesn't need it.
+          ...(model.includes("2.5") ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
+        },
       }),
+      signal: AbortSignal.timeout(20000),
     }
   );
   return res;
@@ -214,7 +220,7 @@ async function chatPOST(req: NextRequest) {
     }
     return NextResponse.json({ reply: "Your request is saved. The office will follow up shortly.", actions });
   } catch (e) {
-    console.error(e);
+    console.error("chat failed", e);
     return NextResponse.json({
       reply: "Sorry, something went wrong on my end. Please call " + BUSINESS.phone + ".",
       actions,
