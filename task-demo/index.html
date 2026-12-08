@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tasks · Habex Studios demo</title>
+<meta name="description" content="A simple task manager: add, edit, complete and delete tasks with optional due dates. Saved in your browser.">
+<meta name="theme-color" content="#f6f5f1" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121316" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23245c4f'/%3E%3Cpath d='M9 16.5l4.5 4.5L23 11.5' fill='none' stroke='white' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<main class="wrap">
+  <header class="top">
+    <div>
+      <h1>Tasks</h1>
+      <p class="sub" id="summary" aria-live="polite"></p>
+    </div>
+    <span class="date" id="today"></span>
+  </header>
+
+  <form class="add" id="addForm" autocomplete="off">
+    <label class="sr" for="newTitle">Task title</label>
+    <input id="newTitle" class="add-title" type="text" placeholder="Add a task…" maxlength="140" required>
+    <div class="add-row">
+      <label class="due-pick">
+        <span class="sr">Due date (optional)</span>
+        <span aria-hidden="true">Due</span>
+        <input id="newDue" type="date">
+      </label>
+      <button class="btn primary" type="submit">Add task</button>
+    </div>
+    <p class="err" id="addErr" role="alert" hidden>Give the task a title first.</p>
+  </form>
+
+  <nav class="filters" role="tablist" aria-label="Show tasks">
+    <button role="tab" data-f="all" aria-selected="true">All <span class="n" data-c="all"></span></button>
+    <button role="tab" data-f="active" aria-selected="false">To do <span class="n" data-c="active"></span></button>
+    <button role="tab" data-f="done" aria-selected="false">Done <span class="n" data-c="done"></span></button>
+  </nav>
+
+  <ul class="list" id="list" aria-label="Tasks"></ul>
+
+  <div class="empty" id="empty" hidden>
+    <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="10" y="12" width="44" height="42" rx="9"/><path d="M22 33l7 7 13-14"/></svg>
+    <p id="emptyText">Nothing here yet.</p>
+  </div>
+
+  <div class="foot">
+    <button class="link" id="clearDone" type="button" hidden>Clear completed</button>
+    <span class="note">Saved in this browser, no account needed.</span>
+  </div>
+
+  <p class="credit">Demo built by Abel · Habex Studios</p>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden>
+  <span id="toastText"></span>
+  <button class="link" id="toastUndo" type="button">Undo</button>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
