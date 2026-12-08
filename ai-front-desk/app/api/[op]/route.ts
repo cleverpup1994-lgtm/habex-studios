@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { BUSINESS, EMERGENCY_SIGNS, knowledgeText } from "@/lib/kb";
-import { saveTicket, Ticket, listTickets, setStatus, storageMode } from "@/lib/store";
+import { saveTicket, Ticket, listTickets, setStatus, storageMode, ping } from "@/lib/store";
 import { checkLimit } from "@/lib/limits";
 import { generate, Attempt, Content, Part } from "@/lib/gemini";
 
@@ -330,6 +330,7 @@ export async function POST(req: NextRequest, ctx: Ctx) {
 export async function GET(req: NextRequest, ctx: Ctx) {
   const { op } = await ctx.params;
   if (op === "admin") return adminGET(req);
+  if (op === "ping") return NextResponse.json(await ping());
   return NextResponse.json({ error: "not found" }, { status: 404 });
 }
 export async function PATCH(req: NextRequest, ctx: Ctx) {

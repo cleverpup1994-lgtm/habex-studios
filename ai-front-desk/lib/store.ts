@@ -133,3 +133,11 @@ export async function setStatus(id: string, status: string) {
   const t = mem().find((x) => x.id === id);
   if (t) t.status = status;
 }
+
+// Keep-alive: one tiny read so the free Supabase project never counts as inactive and pauses.
+export async function ping(): Promise<{ ok: boolean; mode: string }> {
+  const client = supa();
+  if (!client) return { ok: true, mode: "memory" };
+  const { error } = await client.from("tickets").select("id", { count: "exact", head: true });
+  return { ok: !error, mode: "supabase" };
+}
